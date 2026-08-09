@@ -3,6 +3,385 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Léviathan // NXU$ - Interface Multidimensionnelle Intégrale</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { margin: 0; background-color: #020617; color: white; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        .virtual-grid {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: 
+                linear-gradient(rgba(14, 165, 233, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(14, 165, 233, 0.08) 1px, transparent 1px);
+            background-size: 50px 50px;
+            background-position: center center;
+            z-index: 0;
+            transform: perspective(500px) rotateX(60deg) translateY(-100px) scale(3);
+            animation: gridMove 20s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes gridMove {
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0) scale(3); }
+            100% { transform: perspective(500px) rotateX(60deg) translateY(50px) scale(3); }
+        }
+
+        #map-container { height: 100%; width: 100%; z-index: 1; background-color: transparent !important; mix-blend-mode: screen; opacity: 0.75; }
+        .leaflet-container { background: transparent !important; }
+        .leaflet-popup-content-wrapper { background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px); color: #f8fafc; border: 1px solid #0ea5e9; border-radius: 0.5rem; box-shadow: 0 0 15px rgba(14, 165, 233, 0.3); }
+        .leaflet-popup-tip { background: rgba(15, 23, 42, 0.95); border-top: 1px solid #0ea5e9; border-left: 1px solid #0ea5e9; }
+        
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(2, 6, 23, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #0ea5e9; border-radius: 3px; }
+
+        .hud-panel { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(14px); border: 1px solid rgba(14, 165, 233, 0.35); }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(14, 165, 233, 0.8); }
+        }
+        .glow-active { animation: pulse-glow 3s infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- DONNÉES DES MODULES (Volumes 03 à 28) ---
+        const volumesData = [
+            {
+                volume: "Volume I — Architecture Fondamentale",
+                modules: [
+                    { id: "03", name: "Architecture Fondamentale", desc: "Principes structurels et fondations bas niveau du système.", status: "Actif" },
+                    { id: "04", name: "Leviathan Core", desc: "Noyau d'orchestration globale et micro-kernel cognitif.", status: "Opérationnel" },
+                    { id: "05", name: "NXU Core", desc: "Moteur économique (1 Md actions @ 1 000 $).", status: "Verrouillé" },
+                    { id: "06", name: "NEXUS", desc: "Passerelle d'interconnexion universelle et bus d'événements.", status: "Actif" },
+                    { id: "07", name: "Knowledge Fabric", desc: "Tissu sémantique et mémoire relationnelle unifiée.", status: "Synchronisé" },
+                    { id: "08", name: "Modèles de Données", desc: "Schémas de persistance et structures vectorielles.", status: "Actif" },
+                    { id: "09", name: "Agent Society", desc: "Écosystème multi-agents autonomes et coopératifs.", status: "Actif" },
+                    { id: "10", name: "Workflow Engine", desc: "Moteur d'exécution des processus complexes et pipelines.", status: "Actif" }
+                ]
+            },
+            {
+                volume: "Volume II — Interface Cognitive",
+                modules: [
+                    { id: "11", name: "Simulation Matrix", desc: "Grille de calcul et d'émulation des environnements virtuels.", status: "Actif" },
+                    { id: "12", name: "Reality Simulator X", desc: "Moteur de rendu physique et spatial holographique.", status: "Actif" },
+                    { id: "13", name: "Digital Twin Planet", desc: "Jumeau numérique global et cartographie planétaire.", status: "Actif" },
+                    { id: "14", name: "Memory Fabric", desc: "Couche d'accès contextuel et persistance mémorielle.", status: "Actif" },
+                    { id: "15", name: "Données & Sécurité", desc: "Protocoles de chiffrement post-quantique et IAM vérifié.", status: "Sécurisé" },
+                    { id: "16", name: "NXU OS Dashboard", desc: "Tableau de bord central et supervision des flux.", status: "Actif" },
+                    { id: "17", name: "Holographic UI", desc: "Interface utilisateur immersive et styles glassmorphism.", status: "Actif" },
+                    { id: "18", name: "Cognitive Graph 3D", desc: "Visualiseur topologique des connexions synaptiques.", status: "Actif" },
+                    { id: "19", name: "Universe Explorer", desc: "Navigateur spatial multi-dimensionnel de l'écosystème.", status: "Actif" },
+                    { id: "20", name: "Command & Control", desc: "Console de pilotage direct et exécution de scripts.", status: "Actif" }
+                ]
+            },
+            {
+                volume: "Volume III — Évolution & Gouvernance",
+                modules: [
+                    { id: "21", name: "Intelligence Collective", desc: "Synthèse émergente des capacités multi-agents.", status: "Actif" },
+                    { id: "22", name: "Evolution Engine", desc: "Moteur d'optimisation continue et d'auto-adaptation.", status: "Actif" },
+                    { id: "23", name: "Meta-Evolution", desc: "Réécriture structurelle et mutation des règles système.", status: "En Veille" },
+                    { id: "24", name: "Genesis Framework", desc: "Cadre d'amorçage et de déploiement de sous-systèmes.", status: "Actif" },
+                    { id: "25", name: "Architecture Genome", desc: "Code génétique fonctionnel de l'écosystème Léviathan.", status: "Actif" },
+                    { id: "26", name: "Emergence Network", desc: "Réseau de communication inter-cognitif décentralisé.", status: "Actif" },
+                    { id: "27", name: "ETHOS", desc: "Cadre éthique, alignement et gouvernance des décisions.", status: "Vérifié" },
+                    { id: "28", name: "SOPHIA", desc: "Couche de sagesse systémique et optimisation globale.", status: "Actif" }
+                ]
+            }
+        ];
+
+        // --- DONNÉES GÉOSPATIALES & OUTILS ---
+        const mockData = [
+            { id: 1, name: "Campus Saint-Laurent", type: "datacenter", lat: 45.495, lng: -73.744, function: "IA & Calcul Quantique" },
+            { id: 2, name: "Ashburn Hyperscale Hub", type: "datacenter", lat: 39.043, lng: -77.487, function: "Internet Exchange, Cloud" },
+            { id: 3, name: "Paris-Saclay AI Cluster", type: "ai", lat: 48.711, lng: 2.218, function: "Entraînement LLM" },
+            { id: 4, name: "Tokyo Otemachi", type: "cloud", lat: 35.688, lng: 139.764, function: "Cloud Asie-Pacifique" }
+        ];
+
+        const initialServers = [
+            { id: 'srv-01', name: 'Léviathan-Core-Alpha', type: 'Master', cpu: 45, ram: 62, status: 'Online' },
+            { id: 'srv-02', name: 'Quantum-GPU-Cluster-01', type: 'Calcul IA', cpu: 48, ram: 45, status: 'Online' }
+        ];
+
+        const initialGCUsers = [
+            { id: 'gc-1', email: 'admin@leviathan.local', role: 'roles/owner', mfa: true, ip: '142.119.x.x' },
+            { id: 'gc-2', email: 'ai-orchestrator@leviathan-iam.gserviceaccount.com', role: 'roles/ml.developer', mfa: false, ip: '10.128.0.2' }
+        ];
+
+        const MultidimensionalOS = () => {
+            const [selectedVolume, setSelectedVolume] = useState(0);
+            const [activeModule, setActiveModule] = useState(volumesData[0].modules[0]);
+            
+            // États des Vues Outils
+            const [activeToolTab, setActiveToolTab] = useState('map'); // 'map', 'servers', 'traffic', 'iam'
+            const [mapLayers, setMapLayers] = useState({ datacenter: true, cloud: true, ai: true });
+            
+            // États Réseau & Trafic
+            const [trafficData, setTrafficData] = useState([]);
+            const [packetCount, setPacketCount] = useState(1240);
+            const [servers, setServers] = useState(initialServers);
+            const [showGcpModal, setShowGcpModal] = useState(false);
+
+            const mapRef = useRef(null);
+            const markersRef = useRef([]);
+
+            // Simulation Trafic & Serveurs
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    setPacketCount(prev => prev + Math.floor(Math.random() * 12 + 1));
+                    setTrafficData(prev => [
+                        { id: Date.now(), time: new Date().toLocaleTimeString('fr-FR'), src: '10.0.0.' + Math.floor(Math.random()*50), dest: '192.168.1.' + Math.floor(Math.random()*50), proto: 'NXU-CORE', status: 'Sécurisé' },
+                        ...prev
+                    ].slice(0, 20));
+
+                    setServers(prev => prev.map(s => ({
+                        ...s,
+                        cpu: Math.min(95, Math.max(10, s.cpu + (Math.random() * 8 - 4)))
+                    })));
+                }, 1500);
+                return () => clearInterval(interval);
+            }, []);
+
+            // Initialisation Leaflet Map
+            useEffect(() => {
+                if (activeToolTab === 'map' && !mapRef.current) {
+                    setTimeout(() => {
+                        const container = L.DomUtil.get('map-container');
+                        if (container != null) {
+                            container._leaflet_id = null;
+                        }
+                        const map = L.map('map-container', { zoomControl: false }).setView([30, -20], 2);
+                        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);
+                        mapRef.current = map;
+                    }, 100);
+                }
+            }, [activeToolTab]);
+
+            // Mise à jour des marqueurs de la carte
+            useEffect(() => {
+                const map = mapRef.current;
+                if (!map || activeToolTab !== 'map') return;
+                
+                markersRef.current.forEach(m => map.removeLayer(m));
+                markersRef.current = [];
+
+                mockData.forEach(site => {
+                    if (mapLayers[site.type]) {
+                        const color = site.type === 'datacenter' ? '#0ea5e9' : site.type === 'cloud' ? '#a855f7' : '#ef4444';
+                        const markerHtml = `<div style="background-color: ${color}; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 15px ${color}; border: 2px solid rgba(255,255,255,0.8);"></div>`;
+                        const customIcon = L.divIcon({ html: markerHtml, className: 'custom-icon', iconSize: [12, 12], iconAnchor: [6, 6] });
+                        const popup = `<div class="p-1"><h3 class="text-xs font-bold text-sky-400">${site.name}</h3><p class="text-[10px] text-slate-300">${site.function}</p></div>`;
+                        markersRef.current.push(L.marker([site.lat, site.lng], { icon: customIcon }).bindPopup(popup).addTo(map));
+                    }
+                });
+            }, [mapLayers, activeToolTab]);
+
+            return (
+                <div className="relative w-full h-screen flex overflow-hidden bg-slate-950">
+                    <div className="virtual-grid"></div>
+
+                    {/* PANNEAU GAUCHE : MODULES DE L'ARCHITECTURE (03 - 28) */}
+                    <div className="w-80 h-full hud-panel border-r border-sky-900/50 z-30 flex flex-col p-4 shadow-[4px_0_30px_rgba(14,165,233,0.15)]">
+                        <div className="mb-3">
+                            <h1 className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-indigo-400 to-fuchsia-400 tracking-wider">
+                                LÉVIATHAN // NXU$
+                            </h1>
+                            <p className="text-[9px] font-bold text-sky-400/80 uppercase tracking-widest mt-0.5">Matrice Multidimensionnelle</p>
+                        </div>
+
+                        {/* Sélecteur de Volumes */}
+                        <div className="grid grid-cols-3 gap-1 mb-2 bg-slate-900/80 p-1 rounded border border-sky-900/40">
+                            {volumesData.map((v, idx) => (
+                                <button 
+                                    key={idx}
+                                    onClick={() => setSelectedVolume(idx)}
+                                    className={`py-1 text-[8px] font-bold uppercase tracking-wider rounded transition-all ${selectedVolume === idx ? 'bg-sky-500 text-slate-950 shadow-[0_0_8px_#0ea5e9]' : 'text-slate-400 hover:text-white'}`}
+                                >
+                                    Vol. {idx + 1}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                            {volumesData[selectedVolume].volume}
+                        </div>
+
+                        {/* Liste des Modules */}
+                        <div className="flex-1 overflow-y-auto pr-1 space-y-1">
+                            {volumesData[selectedVolume].modules.map(mod => (
+                                <div 
+                                    key={mod.id}
+                                    onClick={() => setActiveModule(mod)}
+                                    className={`p-2 rounded border cursor-pointer transition-all flex items-center justify-between ${activeModule.id === mod.id ? 'bg-sky-900/40 border-sky-400 text-sky-200 glow-active' : 'bg-slate-900/40 border-sky-900/30 text-slate-300 hover:border-sky-500/50'}`}
+                                >
+                                    <div className="flex items-center space-x-2">
+                                        <span className="font-mono text-[10px] text-sky-400 font-bold">{mod.id}</span>
+                                        <span className="text-[11px] font-medium truncate w-36">{mod.name}</span>
+                                    </div>
+                                    <span className="text-[8px] px-1 py-0.2 rounded bg-slate-950/60 border border-sky-900/40 text-slate-400 font-mono">
+                                        {mod.status}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* ZONE CENTRALE : INSPECTEUR DE MODULE & OUTILS ACTIFS */}
+                    <div className="flex-1 flex flex-col relative z-10 p-6 gap-4 overflow-hidden">
+                        
+                        {/* Haut : HUD Économique NXU$ & Inspecteur Actif */}
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="hud-panel rounded-xl p-4 border border-sky-500/30 col-span-2 flex flex-col justify-between">
+                                <div className="flex items-center justify-between border-b border-sky-900/40 pb-2 mb-3">
+                                    <div className="flex items-center space-x-3">
+                                        <span className="font-mono text-sm font-black text-sky-400 bg-slate-900/80 px-2 py-1 rounded border border-sky-500/30">
+                                            {activeModule.id}
+                                        </span>
+                                        <div>
+                                            <h2 className="text-sm font-bold text-white">{activeModule.name}</h2>
+                                            <p className="text-[10px] text-sky-300 font-mono">Statut : <span className="text-green-400">{activeModule.status}</span></p>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => setShowGcpModal(true)} className="px-3 py-1 bg-amber-500/20 border border-amber-500/40 rounded text-[10px] font-bold text-amber-300 hover:bg-amber-500/30 transition-all uppercase">
+                                        Sécurité Cloud (IAM)
+                                    </button>
+                                </div>
+                                <p className="text-xs text-slate-300 font-mono">{activeModule.desc}</p>
+                            </div>
+
+                            {/* Cœur Économique NXU$ Fixe */}
+                            <div className="hud-panel rounded-xl p-4 border border-indigo-500/30 flex flex-col justify-center">
+                                <div className="text-[9px] uppercase text-indigo-400 font-bold tracking-widest mb-1">Économie NXU$ [Verrouillé]</div>
+                                <div className="text-xs font-mono text-sky-200">Offre : <strong className="text-sky-300">1 Md Actions</strong></div>
+                                <div className="text-xs font-mono text-indigo-200">Valeur Fixe : <strong className="text-indigo-300">1 000.00 $</strong></div>
+                            </div>
+                        </div>
+
+                        {/* Bas : Sélecteur d'Outils et Vue Multidimensionnelle (Carte, Serveurs, Trafic) */}
+                        <div className="flex-1 hud-panel rounded-xl flex flex-col overflow-hidden border border-sky-900/50">
+                            {/* Navigation des Outils */}
+                            <div className="flex items-center justify-between px-4 py-2 border-b border-sky-900/40 bg-slate-950/40">
+                                <div className="flex space-x-2">
+                                    <button onClick={() => setActiveToolTab('map')} className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition-all ${activeToolTab === 'map' ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}>
+                                        Jumeau Planétaire (Carte)
+                                    </button>
+                                    <button onClick={() => setActiveToolTab('servers')} className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition-all ${activeToolTab === 'servers' ? 'bg-indigo-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}>
+                                        Clusters de Calcul ({servers.length})
+                                    </button>
+                                    <button onClick={() => setActiveToolTab('traffic')} className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition-all ${activeToolTab === 'traffic' ? 'bg-fuchsia-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}>
+                                        Flux Réseau ({packetCount})
+                                    </button>
+                                </div>
+                                <span className="text-[9px] font-mono text-green-400 flex items-center"><span className="w-1.5 h-1.5 bg-green-400 rounded-full mr-1.5 animate-pulse"></span> SYNCHRONISÉ</span>
+                            </div>
+
+                            {/* Contenu dynamique de l'outil actif */}
+                            <div className="flex-1 relative overflow-hidden">
+                                {activeToolTab === 'map' && (
+                                    <div className="absolute inset-0">
+                                        <div id="map-container" className="absolute inset-0"></div>
+                                    </div>
+                                )}
+
+                                {activeToolTab === 'servers' && (
+                                    <div className="p-6 grid grid-cols-2 gap-4 overflow-y-auto h-full">
+                                        {servers.map(srv => (
+                                            <div key={srv.id} className="bg-slate-900/60 border border-sky-900/40 rounded-lg p-4">
+                                                <div className="flex justify-between items-center mb-3">
+                                                    <h4 className="text-xs font-bold text-sky-200">{srv.name}</h4>
+                                                    <span className="text-[9px] px-2 py-0.5 rounded bg-sky-900/30 text-sky-400 border border-sky-500/40">{srv.status}</span>
+                                                </div>
+                                                <div className="space-y-2 text-xs font-mono">
+                                                    <div>CPU : {srv.cpu.toFixed(1)}%</div>
+                                                    <div className="w-full bg-slate-950 rounded-full h-1"><div className="bg-sky-400 h-1 rounded-full" style={{width: `${srv.cpu}%`}}></div></div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {activeToolTab === 'traffic' && (
+                                    <div className="p-4 overflow-y-auto h-full font-mono text-[10px]">
+                                        <table className="w-full text-left">
+                                            <thead>
+                                                <tr className="text-slate-500 border-b border-sky-900/30">
+                                                    <th className="pb-2">Heure</th><th className="pb-2">Source</th><th className="pb-2">Destination</th><th className="pb-2">Protocole</th><th className="pb-2">Statut</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {trafficData.map(row => (
+                                                    <tr key={row.id} className="border-b border-sky-900/10 text-slate-300">
+                                                        <td className="py-1 text-slate-500">{row.time}</td>
+                                                        <td className="py-1 text-sky-400">{row.src}</td>
+                                                        <td className="py-1 text-indigo-400">{row.dest}</td>
+                                                        <td className="py-1">{row.proto}</td>
+                                                        <td className="py-1 text-green-400">{row.status}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                    </div>
+
+                    {/* Modale Sécurité Cloud IAM */}
+                    {showGcpModal && (
+                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-8">
+                            <div className="w-full max-w-2xl hud-panel rounded-xl p-6 border border-amber-500/40 flex flex-col">
+                                <div className="flex justify-between items-center border-b border-amber-900/40 pb-3 mb-4">
+                                    <h3 className="text-xs font-bold text-amber-300 uppercase tracking-widest">Matrice de Sécurité Cloud (IAM)</h3>
+                                    <button onClick={() => setShowGcpModal(false)} className="text-amber-500 hover:text-white">✕</button>
+                                </div>
+                                <div className="space-y-3 font-mono text-xs">
+                                    {initialGCUsers.map(u => (
+                                        <div key={u.id} className="bg-slate-900/60 p-3 rounded border border-amber-900/30 flex justify-between items-center">
+                                            <div>
+                                                <div className="text-sky-300">{u.email}</div>
+                                                <div className="text-[10px] text-slate-400">{u.role} • {u.ip}</div>
+                                            </div>
+                                            <span className={`text-[10px] px-2 py-1 rounded ${u.mfa ? 'bg-green-900/30 text-green-400' : 'bg-amber-900/30 text-amber-400'}`}>{u.mfa ? 'MFA Actif' : 'No MFA'}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<MultidimensionalOS />);
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Léviathan NXU | Console Immersive</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
